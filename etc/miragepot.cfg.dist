@@ -1,0 +1,28 @@
+[honeypot]
+hostname = miragepot-node
+banner = Ubuntu 22.04.4 LTS
+authentication_timeout = 120
+interactive_timeout = 180
+history_window = 10
+pidfile = var/run/miragepot.pid
+
+[ssh]
+listen_host = 0.0.0.0
+listen_port = 2222
+version = SSH-2.0-OpenSSH_8.2p1 Ubuntu-4ubuntu0.11
+host_key_type = ed25519
+host_key_path = var/lib/miragepot/ssh_host_ed25519_key
+
+[llm]
+base_url = https://api.moonshot.cn
+path = /v1/chat/completions
+api_key = sk-UNZxWoN1prpCr567E77HVs1TyqJh97hPnsidLP1gRLOcV673
+model = moonshot-v1-8k
+max_tokens = 400
+temperature = 0.4
+request_timeout = 20
+fallback_response = bash: command failed
+
+[output_jsonlog]
+path = var/log/miragepot/events.jsonl
+mask_passwords = true

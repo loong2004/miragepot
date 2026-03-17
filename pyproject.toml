@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "miragepot"
+version = "0.1.0"
+description = "SSH honeypot with a single LLM backend"
+requires-python = ">=3.11"
+dependencies = [
+  "Twisted[conch]>=24.3.0",
+  "requests>=2.31.0",
+  "zope.interface>=6.2",
+]
+
+[project.scripts]
+miragepot = "miragepot.scripts.miragepot:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

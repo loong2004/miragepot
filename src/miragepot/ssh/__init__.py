@@ -1,0 +1,1 @@
+"""SSH stack for MiragePot."""

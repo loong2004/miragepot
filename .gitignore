@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+src/*.egg-info/
+etc/miragepot.cfg
+var/log/miragepot/*.jsonl
+var/run/*.pid
+var/lib/miragepot/ssh_host_*
