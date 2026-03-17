@@ -5,6 +5,7 @@ import errno
 import os
 import signal
 import sys
+import time
 from pathlib import Path
 
 from twisted.internet import reactor
@@ -44,6 +45,28 @@ def _remove_pidfile(pidfile: Path) -> None:
         pidfile.unlink()
 
 
+def _daemonize() -> None:
+    """Double-fork daemonization: detach from terminal and become a background process."""
+    # First fork: parent exits so child becomes session leader candidate
+    if os.fork() != 0:
+        os._exit(0)
+
+    os.setsid()
+    os.umask(0o022)
+
+    # Second fork: ensure daemon cannot reacquire a controlling terminal
+    if os.fork() != 0:
+        os._exit(0)
+
+    # Redirect stdin/stdout/stderr to /dev/null; events still flow to events.jsonl
+    devnull_fd = os.open(os.devnull, os.O_RDWR)
+    os.dup2(devnull_fd, 0)
+    os.dup2(devnull_fd, 1)
+    os.dup2(devnull_fd, 2)
+    if devnull_fd > 2:
+        os.close(devnull_fd)
+
+
 def _run_server(args) -> int:
     config = load_config(args.config)
     pidfile = config.honeypot.pidfile
@@ -70,6 +93,44 @@ def _run_server(args) -> int:
     print(f"MiragePot listening on {config.ssh.listen_host}:{config.ssh.listen_port}")
     reactor.run()
     return 0
+
+
+def _start_daemon(args) -> int:
+    """Start MiragePot as a background daemon."""
+    # Check for already-running instance before forking to give feedback in the current terminal
+    config = load_config(args.config)
+    current_pid = _read_pidfile(config.honeypot.pidfile)
+    if current_pid is not None and _pid_is_running(current_pid):
+        print(f"MiragePot already running with PID {current_pid}")
+        return 1
+
+    print(f"Starting MiragePot in background (port {config.ssh.listen_port})...")
+    _daemonize()
+    # From here we are in the daemon child — re-use the foreground server logic
+    return _run_server(args)
+
+
+def _restart(args) -> int:
+    """Stop the running instance (if any) then start a new daemon."""
+    config = load_config(args.config)
+    pid = _read_pidfile(config.honeypot.pidfile)
+
+    if pid is not None and _pid_is_running(pid):
+        os.kill(pid, signal.SIGTERM)
+        print(f"Sent SIGTERM to MiragePot process {pid}, waiting for it to stop...")
+        # Wait up to 10 seconds for the process to exit
+        for _ in range(100):
+            time.sleep(0.1)
+            if not _pid_is_running(pid):
+                break
+        else:
+            print(f"Process {pid} did not stop within 10 seconds")
+            return 1
+    elif pid is not None:
+        # Stale pidfile
+        _remove_pidfile(config.honeypot.pidfile)
+
+    return _start_daemon(args)
 
 
 def _status(args) -> int:
@@ -111,7 +172,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "command",
         nargs="?",
-        choices=["run", "start", "status", "stop"],
+        choices=["run", "start", "status", "stop", "restart"],
         default="run",
     )
     parser.add_argument("-c", "--config", help="Path to miragepot.cfg")
@@ -122,10 +183,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    if args.command in {"run", "start"}:
+    if args.command == "run":
         return _run_server(args)
+    if args.command == "start":
+        return _start_daemon(args)
     if args.command == "status":
         return _status(args)
+    if args.command == "restart":
+        return _restart(args)
     return _stop(args)
 
 
