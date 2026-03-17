@@ -68,7 +68,7 @@ def _daemonize() -> None:
 
 
 def _run_server(args) -> int:
-    config = load_config(args.config)
+    config = load_config(None)
     pidfile = config.honeypot.pidfile
 
     current_pid = _read_pidfile(pidfile)
@@ -98,7 +98,7 @@ def _run_server(args) -> int:
 def _start_daemon(args) -> int:
     """Start MiragePot as a background daemon."""
     # Check for already-running instance before forking to give feedback in the current terminal
-    config = load_config(args.config)
+    config = load_config(None)
     current_pid = _read_pidfile(config.honeypot.pidfile)
     if current_pid is not None and _pid_is_running(current_pid):
         print(f"MiragePot already running with PID {current_pid}")
@@ -112,7 +112,7 @@ def _start_daemon(args) -> int:
 
 def _restart(args) -> int:
     """Stop the running instance (if any) then start a new daemon."""
-    config = load_config(args.config)
+    config = load_config(None)
     pid = _read_pidfile(config.honeypot.pidfile)
 
     if pid is not None and _pid_is_running(pid):
@@ -134,7 +134,7 @@ def _restart(args) -> int:
 
 
 def _status(args) -> int:
-    config = load_config(args.config)
+    config = load_config(None)
     pid = _read_pidfile(config.honeypot.pidfile)
 
     if pid is None:
@@ -150,7 +150,7 @@ def _status(args) -> int:
 
 
 def _stop(args) -> int:
-    config = load_config(args.config)
+    config = load_config(None)
     pid = _read_pidfile(config.honeypot.pidfile)
 
     if pid is None:
@@ -168,14 +168,27 @@ def _stop(args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="miragepot")
+    parser = argparse.ArgumentParser(
+        prog="miragepot",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="MiragePot — SSH honeypot backed by an LLM",
+        epilog=(
+            "Commands:\n"
+            "  miragepot start    Start MiragePot in the background\n"
+            "  miragepot status   Show whether MiragePot is running\n"
+            "  miragepot stop     Stop the running MiragePot process\n"
+            "  miragepot restart  Restart MiragePot\n"
+            "  miragepot run      Run in the foreground (for debugging)"
+        ),
+    )
     parser.add_argument(
         "command",
         nargs="?",
         choices=["run", "start", "status", "stop", "restart"],
         default="run",
+        metavar="command",
+        help=argparse.SUPPRESS,
     )
-    parser.add_argument("-c", "--config", help="Path to miragepot.cfg")
     return parser
 
 
