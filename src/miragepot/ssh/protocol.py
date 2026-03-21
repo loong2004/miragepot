@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import posixpath
 import re
 
 from twisted.conch import recvline
@@ -71,6 +72,10 @@ class MirageInteractiveProtocol(recvline.HistoricRecvLine):
             self.terminal.transport.processEnded(done)
             return
 
+        if self._handle_builtin_command(command):
+            self._show_prompt()
+            return
+
         self.busy = True
         d = self.avatar.llm_client.complete(
             session_id=self.avatar.session_id,
@@ -110,6 +115,40 @@ class MirageInteractiveProtocol(recvline.HistoricRecvLine):
         self.busy = False
         self._show_prompt()
         return None
+
+    def _handle_builtin_command(self, command: str) -> bool:
+        parts = command.split(maxsplit=1)
+        if not parts:
+            return False
+
+        name = parts[0]
+
+        if name == "clear":
+            self.terminal.write(b"\x1b[2J\x1b[H")
+            return True
+
+        if name == "pwd":
+            self.terminal.write(self.cwd.encode("utf-8", errors="ignore") + b"\r\n")
+            return True
+
+        if name == "cd":
+            home = "/root" if self.avatar.username == "root" else f"/home/{self.avatar.username}"
+            target = parts[1].strip() if len(parts) > 1 else ""
+
+            if not target or target == "~":
+                new_cwd = home
+            elif target.startswith("/"):
+                new_cwd = posixpath.normpath(target)
+            else:
+                new_cwd = posixpath.normpath(posixpath.join(self.cwd, target))
+
+            if not new_cwd.startswith("/"):
+                new_cwd = "/" + new_cwd
+
+            self.cwd = new_cwd
+            return True
+
+        return False
 
     def _show_prompt(self) -> None:
         marker = "#" if self.avatar.username == "root" else "$"
