@@ -3,7 +3,11 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
-src/*.egg-info/
+*.egg-info/
+dist/
+build/
+.coverage
+htmlcov/
 etc/miragepot.cfg
 var/log/miragepot/*.jsonl
 var/run/*.pid
